@@ -1,0 +1,6 @@
+{
+  "appId": "app.lkranch.game",
+  "appName": "LK Ranch",
+  "webDir": "www",
+  "android": { "backgroundColor": "#cdeefd" }
+}
