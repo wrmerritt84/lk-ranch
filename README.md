@@ -16,6 +16,16 @@ farm and bake. Guard dogs chase off coyotes in a small tower-defense board.
 - `signing/`: the permanent signing key. **Keep it.** A build signed with another
   key will not install over the old one, so Lucy would lose her ranch.
 
+## Updates (build 4 and later)
+
+Phones update themselves, no button. When the game opens (or comes back after
+30 minutes), `www/update.js` reads `https://wrmerritt84.github.io/lk-ranch/version.json`.
+If that build is newer, it shows "Updating to the latest version...", downloads
+`game-<build>.zip`, and the app reopens on it (`UpdaterPlugin.java`). The save is
+kept because it lives in the phone's storage, not in the game files. If the
+Android side changed (`SHELL_ID` in `build-apk.sh`), it hands the new APK to
+Android's installer instead. `./publish.sh` does all of it.
+
 ## Build
 
 ```bash
