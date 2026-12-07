@@ -1,0 +1,6 @@
+{
+ "build": 4,
+ "shell": 1,
+ "game": "https://github.com/wrmerritt84/lk-ranch/releases/download/v4/game-4.zip",
+ "apk": "https://github.com/wrmerritt84/lk-ranch/releases/download/v4/lk-ranch.apk"
+}

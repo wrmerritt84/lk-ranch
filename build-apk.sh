@@ -10,6 +10,13 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 
+# SHELL: bump this by 1 whenever anything under android/ changes (Java, manifest,
+# Capacitor version). Phones on the same shell update quietly with just the new game
+# files; a new shell means Android's installer has to put in the whole app.
+SHELL_ID=1
+BUILD=$(grep versionCode version.properties | cut -d= -f2)
+echo "{\"build\": $BUILD, \"shell\": $SHELL_ID}" > www/version.json
+
 npx cap sync android
 node tools/icons.mjs
 

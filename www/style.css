@@ -191,6 +191,13 @@ h2 { margin: 0 0 6px; font-size: 20px; } h3 { margin: 12px 0 6px; font-size: 16p
   animation: up .2s ease-out; transition: opacity .4s; }
 .toast.out { opacity: 0; }
 
+/* updating */
+#updating { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(var(--sky), var(--grass)); }
+.upbox { text-align: center; padding: 24px; max-width: 340px; }
+.upbox .kitty { animation: bob 1.2s ease-in-out infinite; }
+.upbox p { font-size: 16px; }
+
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }

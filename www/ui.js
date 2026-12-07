@@ -428,7 +428,8 @@ function settingsSheet() {
   return `<h2>⚙️ Settings</h2>
     <button class="btn" data-act="sound">${S.sound ? '🔊 Sound is on' : '🔇 Sound is off'}</button>
     <p class="hint">Kitties: ${S.kitties.length} · Coyotes chased: ${S.stats.coyotes} · Coins earned: ${fmt(S.stats.earned)}</p>
-    <button class="btn danger" data-act="reset">Start a brand new ranch</button>`;
+    <button class="btn danger" data-act="reset">Start a brand new ranch</button>
+    <p class="hint center">Version ${typeof myVersion !== 'undefined' && myVersion.build ? myVersion.build : '?'}. Updates come by themselves.</p>`;
 }
 
 // ---------- view ----------
@@ -584,7 +585,7 @@ function awaySummary(r) {
   const mins = Math.round(r.seconds / 60);
   const items = Object.entries(r.made).map(([it, n]) => `<span class="chip">${ITEMS[it].icon} ${fmt(n)}</span>`).join('');
   openSheet('msg', `<h2 class="center">Welcome back! 😺</h2>
-    <p class="center">Your kitties kept working for ${mins >= 60 ? Math.round(mins / 60) + ' hours' : mins + ' minutes'}.</p>
+    <p class="center">Your kitties kept working ${mins >= 90 ? 'for ' + Math.round(mins / 60) + ' hours' : mins >= 60 ? 'for an hour' : mins > 1 ? 'for ' + mins + ' minutes' : 'while you were gone'}.</p>
     <div class="chips">${items}</div>${r.coins > 0 ? `<p class="center">${coin(r.coins)} earned</p>` : ''}
     <button class="btn go" data-act="close">Yay!</button>`);
 }
