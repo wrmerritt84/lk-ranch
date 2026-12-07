@@ -41,3 +41,19 @@ chicken (never the last one). Dogs fed bacon bark twice as hard.
 
 The farm stand kitty sells automatically but keeps 3 batches of whatever the
 kitchens and dogs need.
+
+## Version 2: going inside (Lucy and William's ideas)
+
+- **Kitty Ranch House:** one room per kitty. A kitty needs a room AND goat milk,
+  so the house is a second thing to grow (2 rooms at the start, 32 at the top).
+- **Every animal is its own friend:** each pen shows one spot per animal (nest boxes,
+  stalls, bunny boxes, dog houses) with a name you can change. Tap one to pet, brush
+  and feed it. Each care fills a heart for a while (10, 20 and 15 minutes); each heart
+  makes that animal work 25% faster. Happy goats make every kitty work faster; happy
+  dogs bark faster. Nothing gets sick or dies when hearts run out.
+- **Kitty skills:** every kitty is great at one job and works 50% faster there.
+- **Kitty Computer** (in the Ranch House): an online class teaches a kitty a new skill
+  for 250 coins.
+- Old saves move up on their own (`migrate()` in `game.js`): the house is sized to fit
+  the kitties, working kitties become great at the job they already had, and the goal
+  number skips past the 3 new early goals.

@@ -64,6 +64,8 @@ const SOUNDS = {
   woof: () => beep([220, 180], 0.07, 'square', 0.04),
   pop: () => beep([660], 0.05, 'sine', 0.05),
   howl: () => beep([400, 500, 600, 520], 0.18, 'sine', 0.05),
+  brush: () => beep([1200, 1400, 1250, 1450], 0.05, 'triangle', 0.035),
+  munch: () => beep([300, 260, 310], 0.06, 'square', 0.03),
 };
 
 // ---------- top bar, goal, banner ----------
@@ -95,9 +97,15 @@ function workerBadge(bid) {
   const k = b.worker && kittyById(b.worker);
   return k ? `<span class="worker">${kittySVG(k, 30)}</span>` : `<span class="worker need">😿 needs a kitty</span>`;
 }
+function happyText(bid) {
+  const ps = S.b[bid].pets || [];
+  return `❤️ ${ps.filter(p => heartsOf(p) === 3).length} of ${ps.length} super happy`;
+}
 function cardBody(bid) {
   const d = B[bid], b = S.b[bid];
-  if (d.kind === 'animal') return animalRow(ANIMALS[d.animal].icon, b.n);
+  if (d.kind === 'house') return S.kitties.slice(0, 6).map(k => kittySVG(k, 26, !k.job)).join('') +
+    `<span class="sub">${S.kitties.length} of ${cap('house')} rooms</span>`;
+  if (d.kind === 'animal') return animalRow(ANIMALS[d.animal].icon, b.n) + `<span class="sub" data-happy="${bid}">${happyText(bid)}</span>`;
   if (d.kind === 'stand') return `<span class="ani">🧺</span><span class="sub">Sells ${cap('stand')}/sec</span>`;
   if (d.kind === 'workshop') {
     const r = selectedRecipe(bid);
@@ -137,6 +145,7 @@ function progOf(bid) {
   if (d.worker && !b.worker) return 0;
   if (d.kind === 'fields') return S.plots.length ? S.plots.filter(p => p.s === 'growing' || p.s === 'ready').length / S.plots.length : 0;
   if (d.kind === 'workshop') return b.busy ? b.acc : 0;
+  if (d.kind === 'house') return S.kitties.length / cap('house');
   if (bid === 'pasture' || bid === 'doghouse') return 1;
   return Math.min(1, b.acc || 0);
 }
@@ -151,17 +160,25 @@ function plotIcon(p) {
 function jobName(k) {
   return k.job && S.b[k.job] ? `${B[k.job].icon} ${B[k.job].name}` : '💤 Napping';
 }
+function skillLine(k) { const s = SKILLS[k.skill]; return s ? `⭐ ${s.icon} ${s.name}` : ''; }
+function adoptButton() {
+  const no = adoptBlock();
+  if (!no) return costBtn('adoptOpen', '', '😺 Adopt a kitty', hireCost());
+  return S.kitties.length >= cap('house')
+    ? `<button class="btn" data-act="open" data-arg="house">🏠 Add rooms to the Ranch House for more kitties</button>`
+    : `<button class="btn" data-act="open" data-arg="pasture">🐐 Get more goats to adopt more kitties</button>`;
+}
 function renderKitties() {
-  const full = S.kitties.length >= kittyCap();
   let h = `<div class="panel">
     <h2>Your Kitties</h2>
-    <p class="hint">🐐 Each goat gives milk for ${KITTIES_PER_GOAT} kitties. You have milk for <b>${kittyCap()}</b>.</p>
-    ${full ? `<button class="btn" data-act="open" data-arg="pasture">🐐 Get more goats to adopt more kitties</button>`
-           : costBtn('adoptOpen', '', '😺 Adopt a kitty', hireCost())}
+    <p class="hint">🐐 Goat milk for <b>${milkFor()}</b> kitties (${KITTIES_PER_GOAT} per goat). 🏠 Rooms for <b>${cap('house')}</b>.</p>
+    ${adoptButton()}
+    <button class="btn" data-act="computer">💻 Kitty Computer: learn new skills</button>
   </div><div class="klist">`;
   for (const k of S.kitties) {
     h += `<div class="kcard" data-act="kitty" data-arg="${k.id}">${kittySVG(k, 64, !k.job)}
-      <div><div class="kname">${esc(k.name)}</div><div class="kjob">${jobName(k)}</div></div></div>`;
+      <div><div class="kname">${esc(k.name)}</div><div class="kjob">${jobName(k)}${k.job && k.job === k.skill ? ' ⭐' : ''}</div>
+      <div class="kskill">${skillLine(k)}</div></div></div>`;
   }
   return h + '</div>';
 }
@@ -206,8 +223,10 @@ function sizeCanvas() {
 }
 
 // ---------- sheets ----------
-function openSheet(type, arg) { sheet = { type, arg }; renderSheet(); }
+// back = the sheet to return to with the ◀ button (or none)
+function openSheet(type, arg, back = null) { sheet = { type, arg, back }; renderSheet(); }
 function closeSheet() { sheet = null; renderSheet(); }
+const here = () => (sheet ? { type: sheet.type, arg: sheet.arg, back: sheet.back } : null);
 function renderSheet() {
   const el = $('#sheet');
   if (!sheet) { el.hidden = true; setHTML(el, ''); return; }
@@ -216,21 +235,62 @@ function renderSheet() {
   if (sheet.type === 'b') body = buildingSheet(sheet.arg);
   else if (sheet.type === 'pick') body = pickSheet(sheet.arg);
   else if (sheet.type === 'kitty') body = kittySheet(sheet.arg);
+  else if (sheet.type === 'ani') body = animalSheet(sheet.arg);
+  else if (sheet.type === 'computer') body = computerSheet(sheet.arg);
   else if (sheet.type === 'adopt') body = adoptSheet();
   else if (sheet.type === 'msg') body = sheet.arg;
   else if (sheet.type === 'settings') body = settingsSheet();
-  setHTML(el, `<div class="scrim" data-act="close"></div><div class="sheet-body"><button class="x" data-act="close">✕</button>${body}</div>`);
+  const back = sheet.back ? `<button class="back" data-act="back">◀ Back</button>` : '';
+  setHTML(el, `<div class="scrim" data-act="close"></div><div class="sheet-body${back ? ' has-back' : ''}">${back}<button class="x" data-act="close">✕</button>${body}</div>`);
+}
+
+// ---------- inside a building ----------
+function heartsHTML(h) { return '❤️'.repeat(h) + '<i class="nh">❤️</i>'.repeat(3 - h); }
+function stallsHTML(bid) {
+  const b = S.b[bid], a = ANIMALS[B[bid].animal];
+  let h = b.pets.map(p => `<button class="stall" data-act="ani" data-arg="${bid}|${p.id}">
+      <span class="sani">${a.icon}</span><span class="sname">${esc(p.name)}</span><span class="hearts">${heartsHTML(heartsOf(p))}</span></button>`).join('');
+  for (let i = b.n; i < cap(bid); i++) {
+    h += i === b.n
+      ? `<button class="stall empty buyable" data-act="buy" data-arg="${bid}" data-cost="${animalCost(bid)}"><span class="sani">＋</span><span class="sname">Buy a ${a.name.toLowerCase()}</span><small>${coin(animalCost(bid))}</small></button>`
+      : `<div class="stall empty"><span class="sname">Empty ${a.home}</span></div>`;
+  }
+  return h;
+}
+function insideHint(bid) {
+  if (bid === 'pasture') return `Happy goats give creamy milk, so <b>every kitty works ${Math.round((goatBoost() - 1) * 100)}% faster</b> right now. Milk for ${milkFor()} kitties.`;
+  if (bid === 'doghouse') return 'Happy dogs bark faster at coyotes! Each ❤️ = 25% faster.';
+  return 'Happy animals work faster! Each ❤️ = 25% faster.';
+}
+function roomsHTML() {
+  let h = '';
+  for (let i = 0; i < cap('house'); i++) {
+    const k = S.kitties[i];
+    if (k) {
+      const star = `⭐${SKILLS[k.skill].icon}`;
+      const line = !k.job ? `${star} · 💤` : k.job === k.skill ? `${star} working!` : `${star} · at ${B[k.job].icon}`;
+      h += `<button class="room r${i % 6}" data-act="kittyH" data-arg="${k.id}">${kittySVG(k, 50, !k.job)}
+        <span class="sname">${esc(k.name)}</span><small>${line}</small></button>`;
+    } else if (i === S.kitties.length && !adoptBlock()) {
+      h += `<button class="room empty buyable" data-act="adoptOpen" data-cost="${hireCost()}"><span class="sani">＋</span><span class="sname">Adopt a kitty</span><small>${coin(hireCost())}</small></button>`;
+    } else h += `<div class="room empty"><span class="sname">Empty room</span>${i === S.kitties.length ? '<small>🐐 needs more goat milk</small>' : ''}</div>`;
+  }
+  return h;
 }
 
 function buildingSheet(bid) {
   const d = B[bid], b = S.b[bid];
   let h = `<h2>${d.icon} ${d.name} <span class="lvl">Lv ${b.lvl}</span></h2><p class="hint">${d.blurb}</p>`;
+  if (d.kind === 'house') {
+    h += `<div class="inside s-house"><div class="rooms">${roomsHTML()}</div></div>
+      <p class="hint center">Tap a kitty to visit. ⭐ = what each kitty is great at. On that job they work 50% faster!</p>
+      <button class="btn computer" data-act="computer">💻 Kitty Computer: learn new skills</button>`;
+  }
   if (d.kind === 'animal') {
     const a = ANIMALS[d.animal];
-    h += `<div class="pen" data-popzone="${bid}">${Array.from({ length: b.n }, () => `<button class="pet" data-act="pet" data-arg="${bid}">${a.icon}</button>`).join('')}</div>
-      <p class="center"><b>${b.n} / ${cap(bid)}</b> ${a.name.toLowerCase()}s${bid === 'pasture' ? ` &nbsp;·&nbsp; milk for ${kittyCap()} kitties` : ''}${a.product ? ` &nbsp;·&nbsp; makes ${ITEMS[a.product].icon}` : ''}</p>
-      <p class="hint center">Tap an animal to pet it! 💗</p>`;
-    h += b.n < cap(bid) ? costBtn('buy', bid, `Buy a ${a.name.toLowerCase()}`, animalCost(bid)) : `<p class="center">It's full! Make it bigger for more.</p>`;
+    h += `<div class="inside s-${bid}" data-popzone="${bid}"><div class="stalls" data-stalls="${bid}">${stallsHTML(bid)}</div></div>
+      <p class="center"><b>${b.n} / ${cap(bid)}</b> ${a.homes} full${a.product ? ` &nbsp;·&nbsp; makes ${ITEMS[a.product].icon}` : ''}</p>
+      <p class="hint center">${insideHint(bid)} Tap an animal to pet, brush and feed it.</p>`;
   }
   if (d.kind === 'stand') h += `<div class="pen" data-popzone="stand"><span class="pet">🧺</span></div><p class="center">Sells <b>${cap('stand')}</b> things every second</p>`;
   if (d.kind === 'workshop') h += workshopPart(bid);
@@ -238,13 +298,14 @@ function buildingSheet(bid) {
   if (bid === 'doghouse') h += `<button class="btn" data-act="tab" data-arg="guard">🛡️ Go guard the ranch</button>`;
   if (d.worker) {
     const k = b.worker && kittyById(b.worker);
-    h += `<div class="wrow">${k ? kittySVG(k, 52) + `<div><b>${esc(k.name)}</b> works here</div>` : '<div>😿 <b>No kitty works here yet!</b></div>'}
+    const star = k && k.skill === bid ? `<br><small class="kskill">⭐ Great at this! Works 50% faster</small>` : '';
+    h += `<div class="wrow">${k ? kittySVG(k, 52) + `<div><b>${esc(k.name)}</b> works here${star}</div>` : '<div>😿 <b>No kitty works here yet!</b></div>'}
       <button class="btn sm" data-act="pick" data-arg="${bid}">${k ? 'Change' : 'Pick a kitty'}</button></div>`;
   }
   const uc = upCost(bid);
   if (uc != null) {
     const nextCap = d.caps[b.lvl];
-    const what = d.kind === 'animal' ? `room for ${nextCap}` : d.kind === 'fields' ? `${nextCap} fields` : d.kind === 'stand' ? `sells ${nextCap}/sec` : `${nextCap}x faster`;
+    const what = d.kind === 'animal' ? `${nextCap} ${ANIMALS[d.animal].homes}` : d.kind === 'house' ? `${nextCap} rooms` : d.kind === 'fields' ? `${nextCap} fields` : d.kind === 'stand' ? `sells ${nextCap}/sec` : `${nextCap}x faster`;
     h += costBtn('up', bid, `⭐ Make it bigger (${what})`, uc);
   } else h += `<p class="center">⭐ Biggest size!</p>`;
   return h;
@@ -278,14 +339,17 @@ function plotsHTML() {
 }
 
 function pickSheet(bid) {
-  let h = `<h2>Who works at the ${B[bid].name}?</h2><div class="klist">`;
-  for (const k of S.kitties) {
-    const here = S.b[bid].worker === k.id;
-    h += `<button class="kcard ${here ? 'on' : ''}" data-act="assign" data-arg="${k.id}|${bid}">${kittySVG(k, 54, !k.job)}
-      <div><div class="kname">${esc(k.name)}</div><div class="kjob">${here ? '✅ Works here' : jobName(k)}</div></div></button>`;
+  let h = `<h2>Who works at the ${B[bid].name}?</h2>
+    <p class="hint">⭐ Kitties who are great at this work 50% faster.</p><div class="klist">`;
+  const list = S.kitties.slice().sort((a, b) => (b.skill === bid) - (a.skill === bid));
+  for (const k of list) {
+    const on = S.b[bid].worker === k.id;
+    h += `<button class="kcard ${on ? 'on' : ''}" data-act="assign" data-arg="${k.id}|${bid}">${kittySVG(k, 54, !k.job)}
+      <div><div class="kname">${esc(k.name)}</div><div class="kjob">${on ? '✅ Works here' : jobName(k)}</div>
+      ${k.skill === bid ? '<div class="kskill">⭐ Great at this!</div>' : ''}</div></button>`;
   }
   h += '</div>';
-  if (S.kitties.length < kittyCap()) h += costBtn('adoptOpen', '', '😺 Adopt a new kitty', hireCost());
+  if (!adoptBlock()) h += costBtn('adoptOpen', '', '😺 Adopt a new kitty', hireCost());
   return h;
 }
 
@@ -293,20 +357,69 @@ function kittySheet(kid) {
   const k = kittyById(kid); if (!k) return '';
   let h = `<div class="center">${kittySVG(k, 120, !k.job)}</div>
     <div class="rename"><input id="kname" maxlength="16" value="${esc(k.name)}"><button class="btn sm" data-act="rename" data-arg="${k.id}">Save name</button></div>
+    <div class="skillbox">${esc(k.name)} is great at: <b>${SKILLS[k.skill].icon} ${SKILLS[k.skill].name}</b>
+      <button class="btn sm" data-act="computer" data-arg="${k.id}">💻 Learn a new skill</button></div>
     <h3>Pick a job for ${esc(k.name)}</h3><div class="jobs">`;
   for (const d of BUILDINGS) {
     if (!d.worker || !S.b[d.id]) continue;
     const w = S.b[d.id].worker, who = w && w !== k.id ? kittyById(w) : null;
-    h += `<button class="job ${k.job === d.id ? 'on' : ''}" data-act="assign" data-arg="${k.id}|${d.id}">${d.icon} ${d.name}${who ? `<small>${esc(who.name)} is there</small>` : ''}</button>`;
+    h += `<button class="job ${k.job === d.id ? 'on' : ''}" data-act="assign" data-arg="${k.id}|${d.id}">${d.icon} ${d.name}${k.skill === d.id ? ' ⭐' : ''}${who ? `<small>${esc(who.name)} is there</small>` : ''}</button>`;
   }
   h += `<button class="job ${!k.job ? 'on' : ''}" data-act="assign" data-arg="${k.id}|">💤 Take a nap</button></div>`;
   return h;
 }
 
+// ---------- one animal ----------
+function careHTML(bid, p) {
+  const a = ANIMALS[B[bid].animal], h = heartsOf(p);
+  const why = bid === 'pasture' ? 'Happy goats help every kitty work faster!'
+    : bid === 'doghouse' ? `${esc(p.name)} barks ${h * 25}% faster at coyotes!`
+    : `${esc(p.name)} works ${h * 25}% faster!`;
+  let s = `<div class="hearts big">${heartsHTML(h)}</div>
+    <p class="center hint">${h === 3 ? `Super happy! ${why}` : h ? why + ' Fill all 3 hearts!' : 'Pet, brush and feed to fill the hearts!'}</p><div class="care">`;
+  for (const k of CARE_KEYS) {
+    const on = p.c[k] > 0;
+    s += `<button class="carebtn ${on ? 'done' : ''}" data-act="care" data-arg="${bid}|${p.id}|${k}">
+      <span>${k === 'feed' ? a.food : CARE[k].icon}</span>${CARE[k].label}${on ? ' ✓' : ''}</button>`;
+  }
+  return s + '</div>';
+}
+function animalSheet(arg) {
+  const [bid, pid] = arg.split('|'); const p = petById(bid, pid); if (!p) return '';
+  const a = ANIMALS[B[bid].animal];
+  return `<div class="ani-big s-${bid}" data-popzone="${bid}"><span>${a.icon}</span></div>
+    <div class="rename"><input id="aname" maxlength="16" value="${esc(p.name)}"><button class="btn sm" data-act="renameAni" data-arg="${arg}">Save name</button></div>
+    <div data-care="${arg}">${careHTML(bid, p)}</div>
+    <button class="btn go" data-act="nextAni" data-arg="${arg}">Next ${a.name.toLowerCase()} ▶</button>`;
+}
+
+// ---------- Kitty Computer ----------
+function computerSheet(kid) {
+  const k = kid && kittyById(kid);
+  let h = `<div class="screen"><b>💻 Kitty Computer</b><br>Online classes! A kitty can learn to be great at a new job. Each class is ${coin(CERT_COST)}.</div>`;
+  if (!k) {
+    h += `<h3>Who wants to take a class?</h3><div class="klist">`;
+    for (const c of S.kitties) {
+      h += `<button class="kcard" data-act="computer" data-arg="${c.id}">${kittySVG(c, 50, !c.job)}
+        <div><div class="kname">${esc(c.name)}</div><div class="kskill">${skillLine(c)}</div></div></button>`;
+    }
+    return h + '</div>';
+  }
+  h += `<div class="center">${kittySVG(k, 80)}</div>
+    <p class="center"><b>${esc(k.name)}</b> is great at ${SKILLS[k.skill].icon} ${SKILLS[k.skill].name}. Pick a new class:</p><div class="jobs">`;
+  for (const [id, s] of Object.entries(SKILLS)) {
+    h += id === k.skill
+      ? `<div class="job on">${s.icon} ${s.name}<small>Already great at this</small></div>`
+      : `<button class="job" data-act="learn" data-arg="${k.id}|${id}" data-cost="${CERT_COST}">${s.icon} ${s.name}<small>${B[id].name}</small></button>`;
+  }
+  return h + '</div>';
+}
+
 function adoptSheet() {
   let h = `<h2>Which kitty do you want? 😺</h2><div class="adopt">`;
   adoptChoices.forEach((k, i) => {
-    h += `<button class="acard" data-act="adopt" data-arg="${i}">${kittySVG(k, 90)}<b>${esc(k.name)}</b><small>${KITTY_COLORS[k.color].name}</small></button>`;
+    h += `<button class="acard" data-act="adopt" data-arg="${i}">${kittySVG(k, 90)}<b>${esc(k.name)}</b><small>${KITTY_COLORS[k.color].name}</small>
+      <small class="kskill">⭐ ${SKILLS[k.skill].icon} ${SKILLS[k.skill].name}</small></button>`;
   });
   return h + `</div><p class="center">${coin(hireCost())}</p><button class="btn sm" data-act="adoptOpen">🔄 Show me other kitties</button>`;
 }
@@ -331,6 +444,12 @@ function refresh() { renderTop(); renderView(); renderSheet(); }
 
 function updateLive() {
   renderTop();
+  // hearts wear off over time, so these redraw when they change (setHTML skips when nothing did)
+  document.querySelectorAll('[data-stalls]').forEach(el => setHTML(el, stallsHTML(el.dataset.stalls)));
+  document.querySelectorAll('[data-happy]').forEach(el => setHTML(el, happyText(el.dataset.happy)));
+  document.querySelectorAll('[data-care]').forEach(el => {
+    const [bid, pid] = el.dataset.care.split('|'); const p = petById(bid, pid); if (p) setHTML(el, careHTML(bid, p));
+  });
   document.querySelectorAll('[data-prog]').forEach(el => { el.style.width = (progOf(el.dataset.prog) * 100).toFixed(1) + '%'; });
   document.querySelectorAll('[data-inv]').forEach(el => { el.textContent = fmt(have(el.dataset.inv)); });
   document.querySelectorAll('[data-cost]').forEach(el => el.classList.toggle('poor', S.coins < +el.dataset.cost));
@@ -351,7 +470,7 @@ function pop(bid, icon, coins) {
   const now = performance.now();
   if (lastPop[bid] && now - lastPop[bid] < 280) return;
   lastPop[bid] = now;
-  const zone = (sheet && sheet.type === 'b' && sheet.arg === bid && $(`[data-popzone="${bid}"]`)) || (tab === 'ranch' && $(`[data-card="${bid}"]`));
+  const zone = (sheet && $(`#sheet [data-popzone="${bid}"]`)) || (tab === 'ranch' && $(`[data-card="${bid}"]`));
   if (!zone) return;
   const p = document.createElement('span'); p.className = 'pop';
   p.textContent = coins ? `${icon} +${coins}` : `+${icon}`;
@@ -377,6 +496,30 @@ const ACTIONS = {
   tab: a => { tab = a; closeSheet(); renderView(); },
   open: a => openSheet('b', a),
   close: () => closeSheet(),
+  back: () => { const b = sheet && sheet.back; if (b) openSheet(b.type, b.arg, b.back); else closeSheet(); },
+  ani: a => openSheet('ani', a, here()),
+  care: a => { const [bid, pid, k] = a.split('|'); care(bid, pid, k); updateLive(); },
+  renameAni: a => { const [bid, pid] = a.split('|'); if (renamePet(bid, pid, $('#aname').value)) { toast('Name saved! 💗'); refresh(); } },
+  nextAni: a => {
+    const [bid, pid] = a.split('|'); const ps = S.b[bid].pets; const at = ps.findIndex(p => p.id === pid);
+    for (let i = 1; i <= ps.length; i++) {
+      const p = ps[(at + i) % ps.length];
+      if (heartsOf(p) < 3 && p.id !== pid) { openSheet('ani', `${bid}|${p.id}`, sheet.back); return; }
+    }
+    toast(`Everyone here is super happy! ❤️`);
+    openSheet('b', bid);
+  },
+  kittyH: a => openSheet('kitty', a, here()),
+  computer: a => openSheet('computer', a || '', here()),
+  learn: a => {
+    const [kid, sk] = a.split('|');
+    if (!learnSkill(kid, sk)) return;
+    const k = kittyById(kid);
+    openSheet('msg', `<div class="cert"><div class="center">${kittySVG(k, 90)}</div><h2 class="center">🎓 Certificate!</h2>
+      <p class="center"><b>${esc(k.name)}</b> finished the online class and is now a<br><b>${SKILLS[sk].icon} ${SKILLS[sk].name}</b>!</p></div>
+      <button class="btn go" data-act="kitty" data-arg="${k.id}">Yay! Give ${esc(k.name)} a job</button>`);
+    refresh();
+  },
   build: a => build(a) && refresh(),
   buy: a => buyAnimal(a) && refresh(),
   up: a => upgrade(a) && refresh(),
@@ -391,7 +534,7 @@ const ACTIONS = {
   kitty: a => openSheet('kitty', a),
   rename: a => { if (renameKitty(a, $('#kname').value)) { toast('Name saved! 😺'); refresh(); } },
   adoptOpen: () => {
-    if (S.kitties.length >= kittyCap()) { toast('Not enough goat milk! Get another goat 🐐'); return; }
+    const no = adoptBlock(); if (no) { toast(no); return; }
     const used = S.kitties.map(k => k.name); adoptChoices = [];
     for (let i = 0; i < 3; i++) { const k = newKitty(used.concat(adoptChoices.map(c => c.name))); adoptChoices.push(k); }
     openSheet('adopt');
@@ -425,6 +568,15 @@ function welcome() {
     <h2 class="center">Welcome to LK Ranch!</h2>
     <p class="center">${esc(S.kitties[0].name)} the kitty runs the ranch. You have one chicken, one goat, and a little coop.</p>
     <p class="center">Sell eggs, buy more animals, and adopt more kitties! 🐔🐐😺</p>
+    <p class="center">Tap a building to go inside. Pet, brush and feed your animals so they work faster! ❤️</p>
+    <button class="btn go" data-act="close">Let's go!</button>`);
+}
+function whatsNew() {
+  openSheet('msg', `<h2 class="center">New on the ranch! 🎉</h2>
+    <p>🏠 <b>Kitty Ranch House:</b> every kitty has a room. Add rooms to fit more kitties.</p>
+    <p>🐔 <b>Go inside:</b> every animal has its own spot and its own name. Tap one to pet, brush and feed it. Full hearts = faster work!</p>
+    <p>⭐ <b>Kitty skills:</b> each kitty is great at one job and works 50% faster there.</p>
+    <p>💻 <b>Kitty Computer:</b> in the Ranch House. Kitties take online classes to learn a new skill.</p>
     <button class="btn go" data-act="close">Let's go!</button>`);
 }
 function awaySummary(r) {
@@ -455,7 +607,7 @@ const hadSave = load();
 const away = hadSave ? catchUp((Date.now() - S.t) / 1000) : null;
 events.length = 0;
 refresh();
-if (!hadSave) welcome(); else awaySummary(away);
+if (!hadSave) welcome(); else if (wasOldSave) { save(); whatsNew(); } else awaySummary(away);
 setInterval(loop, 150);
 setInterval(save, 4000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

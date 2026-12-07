@@ -21,6 +21,12 @@ function pathPos(d) {
 const DOG_RANGE = 24, DOG_COOLDOWN = 0.8, COYOTE_SPEED = 7;
 
 function dogCount() { return S.b.doghouse ? S.b.doghouse.n : 0; }
+// the dog on a spot is the dog house's dog in the same order; happy dogs bark faster
+function dogHappy(spot) {
+  const i = S.dogSpots.indexOf(spot);
+  const p = S.b.doghouse && S.b.doghouse.pets && S.b.doghouse.pets[i];
+  return p ? 1 + HEART_BONUS * heartsOf(p) : 1;
+}
 function autoPlaceDogs() {
   S.dogSpots = (S.dogSpots || []).filter(i => i < DEF_SPOTS.length);
   const order = [3, 2, 5, 1, 6, 4, 0, 7]; // the spots that cover the most trail first
@@ -85,7 +91,7 @@ function raidTick(dt) {
     [c.x, c.y] = pathPos(c.d);
     if (!c.flee && c.d >= PATH_LEN) {
       c.flee = true; c.stole = true;
-      if (S.b.coop.n > 1) { S.b.coop.n--; R.took++; emit('toast', { text: 'A coyote took a chicken! 😿' }); }
+      if (S.b.coop.n > 1) { loseAnimal('coop'); R.took++; emit('toast', { text: 'A coyote took a chicken! 😿' }); }
       else emit('toast', { text: 'A coyote snuck in, but your last chicken hid! 🐔' });
     }
   }
@@ -99,7 +105,7 @@ function raidTick(dt) {
       if (c.flee || Math.hypot(c.x - sx, c.y - sy) > DOG_RANGE) continue;
       if (!target || c.d > target.d) target = c;
     }
-    if (target) { scare(target, d.fed ? 2 : 1); d.cd = DOG_COOLDOWN; d.bark = 0.35; d.tx = target.x; d.ty = target.y; }
+    if (target) { scare(target, d.fed ? 2 : 1); d.cd = DOG_COOLDOWN / dogHappy(d.spot); d.bark = 0.35; d.tx = target.x; d.ty = target.y; }
   }
   R.coyotes = R.coyotes.filter(c => !(c.flee && c.d <= 0));
   if (R.toSpawn === 0 && R.coyotes.length === 0) endRaid();

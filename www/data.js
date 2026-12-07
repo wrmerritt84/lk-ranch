@@ -25,24 +25,72 @@ const ITEMS = {
 const ITEM_ORDER = Object.keys(ITEMS);
 
 // period = seconds for ONE animal to make ONE thing (while a kitty works there)
+// food = what the Feed button shows; home/homes = what each animal's own spot is called
 const ANIMALS = {
-  chicken: { name: 'Chicken', icon: '🐔', product: 'egg',   period: 8,  cost: 15,  grow: 1.18 },
-  goat:    { name: 'Goat',    icon: '🐐', product: null,    period: 0,  cost: 30,  grow: 1.35 },
-  cow:     { name: 'Cow',     icon: '🐄', product: 'milk',  period: 12, cost: 120, grow: 1.22 },
-  pig:     { name: 'Pig',     icon: '🐖', product: 'bacon', period: 20, cost: 80,  grow: 1.3 },
-  sheep:   { name: 'Sheep',   icon: '🐑', product: 'wool',  period: 15, cost: 200, grow: 1.22 },
-  bunny:   { name: 'Bunny',   icon: '🐰', product: null,    period: 4,  cost: 100, grow: 1.22, coins: 3 },
-  horse:   { name: 'Horse',   icon: '🐴', product: null,    period: 10, cost: 400, grow: 1.4 },
-  dog:     { name: 'Guard Dog', icon: '🐕', product: null,  period: 0,  cost: 120, grow: 1.5 },
+  chicken: { name: 'Chicken', icon: '🐔', product: 'egg',   period: 8,  cost: 15,  grow: 1.18, food: '🌽', home: 'nest box',    homes: 'nest boxes' },
+  goat:    { name: 'Goat',    icon: '🐐', product: null,    period: 0,  cost: 30,  grow: 1.35, food: '🌿', home: 'goat stall',  homes: 'goat stalls' },
+  cow:     { name: 'Cow',     icon: '🐄', product: 'milk',  period: 12, cost: 120, grow: 1.22, food: '🌾', home: 'cow stall',   homes: 'cow stalls' },
+  pig:     { name: 'Pig',     icon: '🐖', product: 'bacon', period: 20, cost: 80,  grow: 1.3,  food: '🍎', home: 'pig stall',   homes: 'pig stalls' },
+  sheep:   { name: 'Sheep',   icon: '🐑', product: 'wool',  period: 15, cost: 200, grow: 1.22, food: '🌿', home: 'sheep stall', homes: 'sheep stalls' },
+  bunny:   { name: 'Bunny',   icon: '🐰', product: null,    period: 4,  cost: 100, grow: 1.22, coins: 3, food: '🥕', home: 'bunny box', homes: 'bunny boxes' },
+  horse:   { name: 'Horse',   icon: '🐴', product: null,    period: 10, cost: 400, grow: 1.4,  food: '🍎', home: 'horse stall', homes: 'horse stalls' },
+  dog:     { name: 'Guard Dog', icon: '🐕', product: null,  period: 0,  cost: 120, grow: 1.5,  food: '🦴', home: 'dog house',   homes: 'dog houses' },
+};
+
+const ANIMAL_NAMES = {
+  chicken: ['Henrietta', 'Clucky', 'Peep', 'Feathers', 'Goldie', 'Penny', 'Dottie', 'Rosie', 'Sunny', 'Polly', 'Ruby',
+    'Buttercup', 'Hazel', 'Lulu', 'Popcorn', 'Chickpea', 'Nellie', 'Birdie', 'Pip', 'Chirpy', 'Speckles', 'Coco', 'Tilly',
+    'Marigold', 'Nutmeg', 'Poppy', 'Dumpling', 'Scramble', 'Fluffbutt', 'Queenie', 'Sprout', 'Bonnie', 'Pearl', 'Cinnamon'],
+  goat:    ['Gracie', 'Billy', 'Pippin', 'Bleatrice', 'Nibbles', 'Juniper', 'Wiggles', 'Tinsel', 'Rocky', 'Lilac',
+    'Bramble', 'Jasper', 'Willa', 'Hopscotch', 'Fig', 'Dandelion', 'Bo'],
+  cow:     ['Bessie', 'Clarabelle', 'Moo-Moo', 'Daisy', 'Patches', 'Buttercup', 'Moolan', 'Rosie', 'Cocoa', 'Hazel',
+    'Mabel', 'Annabelle', 'Oatmeal'],
+  pig:     ['Truffle', 'Oinkers', 'Mud Pie', 'Snuffles', 'Hamlet', 'Rosie', 'Bubbles', 'Pinky', 'Snorkel', 'Lady Oink'],
+  sheep:   ['Cotton', 'Woolly', 'Cloud', 'Snowball', 'Puff', 'Baa-bara', 'Dolly', 'Fleecy', 'Marshmallow', 'Cuddles',
+    'Lamby', 'Sugarplum', 'Q-tip'],
+  bunny:   ['Hoppy', 'Cottontail', 'Bun Bun', 'Snowdrop', 'Flopsy', 'Nibbles', 'Binky', 'Clover', 'Velvet', 'Thistle',
+    'Sweet Pea', 'Button', 'Twitch', 'Honeybun', 'Puddle'],
+  horse:   ['Star', 'Blaze', 'Maple', 'Apple', 'Duke', 'Butterscotch', 'Dusty', 'Comet', 'Willow', 'Thunder'],
+  dog:     ['Buddy', 'Scout', 'Ranger', 'Bella', 'Rusty', 'Patch', 'Copper', 'Bear', 'Bandit'],
 };
 
 const KITTIES_PER_GOAT = 2;
+
+// ---------- caring for animals ----------
+// Each kind of care lasts `time` seconds. Every care still going = one heart (3 max).
+const CARE = {
+  pet:   { label: 'Pet',   icon: '💗', time: 600 },
+  brush: { label: 'Brush', icon: '🪮', time: 1200 },
+  feed:  { label: 'Feed',  icon: null, time: 900 }, // the icon is the animal's own food
+};
+const CARE_KEYS = Object.keys(CARE);
+const HEART_BONUS = 0.25;      // each heart: that animal works 25% faster
+const GOAT_HEART_BONUS = 0.1;  // each heart on the average goat: every kitty works 10% faster
+const SKILL_BONUS = 1.5;       // a kitty at the job it is great at works 50% faster
+const CERT_COST = 250;         // Kitty Computer: one online class = one new skill
+
+// What each kitty is great at. The key is the building where the skill helps.
+const SKILLS = {
+  coop:     { name: 'Chicken Whisperer', icon: '🐔' },
+  stand:    { name: 'Super Seller',      icon: '🧺' },
+  pigpen:   { name: 'Pig Pal',           icon: '🐖' },
+  cowbarn:  { name: 'Cow Expert',        icon: '🐄' },
+  kitchen:  { name: 'Creamery Chef',     icon: '🍦' },
+  hutch:    { name: 'Bunny Buddy',       icon: '🐰' },
+  meadow:   { name: 'Sheep Shepherd',    icon: '🐑' },
+  knitting: { name: 'Knitting Pro',      icon: '🧶' },
+  fields:   { name: 'Horse & Farm Hand', icon: '🐴' },
+  bakery:   { name: 'Star Baker',        icon: '🧁' },
+};
 
 // kind: animal | stand | workshop | fields
 // caps[i] = how many animals (or field plots) fit at level i+1
 // up[i]   = cost to go from level i+1 to level i+2
 const BUILDINGS = [
-  { id: 'coop',     name: 'Chicken Coop',   icon: '🐔', kind: 'animal', animal: 'chicken', worker: true,
+  { id: 'house',    name: 'Kitty Ranch House', icon: '🏠', kind: 'house', worker: false,
+    caps: [2, 4, 6, 9, 12, 16, 20, 26, 32], up: [100, 400, 1200, 3000, 6000, 12000, 20000, 35000], build: 0,
+    blurb: 'Every kitty gets a cozy room. A bigger house fits more kitties.' },
+  { id: 'coop',    name: 'Chicken Coop',   icon: '🐔', kind: 'animal', animal: 'chicken', worker: true,
     caps: [3, 6, 10, 16, 24, 32], up: [100, 300, 900, 2500, 6000], build: 0,
     blurb: 'Chickens lay eggs. A kitty gathers them.' },
   { id: 'pasture',  name: 'Goat Pasture',   icon: '🐐', kind: 'animal', animal: 'goat', worker: false,
@@ -84,6 +132,7 @@ const BUILDINGS = [
     blurb: 'Bakes bread, cookies, cakes and cupcakes.' },
 ];
 const B = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
+const ANIMAL_BIDS = BUILDINGS.filter(b => b.kind === 'animal').map(b => b.id);
 
 // need = ingredients; time = seconds; unlock = building level needed (optional)
 const RECIPES = {
@@ -129,17 +178,21 @@ const KITTY_NAMES = ['Mittens', 'Biscuit', 'Pumpkin', 'Marshmallow', 'Pepper', '
   'Luna', 'Toffee', 'Pebbles', 'Whiskers', 'Socks', 'Maple', 'Sugar', 'Tater Tot', 'Jellybean'];
 
 // Goals walk Lucy through the ranch story, one step at a time.
+// (game.js migrate() maps old saves' goal number past the 3 goals added in version 2)
 const GOALS = [
   { text: 'Collect 5 eggs',                 done: s => (s.stats.made.egg || 0) >= 5, reward: 10 },
   { text: 'Sell eggs at the market',        done: s => s.stats.sold >= 1, reward: 10 },
   { text: 'Buy another chicken',            done: s => s.b.coop.n >= 2, reward: 15 },
+  { text: 'Pet, brush and feed a chicken',  done: s => (s.b.coop.pets || []).some(p => heartsOf(p) === 3), reward: 15 },
   { text: 'Adopt a kitty for the farm stand', done: s => !!s.b.stand.worker, reward: 20 },
   { text: 'Make the chicken coop bigger',   done: s => s.b.coop.lvl >= 2, reward: 30 },
   { text: 'Get another goat',               done: s => s.b.pasture.n >= 2, reward: 30 },
+  { text: 'Add rooms to the Ranch House',   done: s => s.b.house.lvl >= 2, reward: 30 },
   { text: 'Build a Dog House',              done: s => !!s.b.doghouse, reward: 50 },
   { text: 'Build a Pig Pen',                done: s => !!s.b.pigpen, reward: 50 },
   { text: 'Build the Cow Barn',             done: s => !!s.b.cowbarn, reward: 100 },
-  { text: 'Make the Cow Barn bigger',       done: s => s.b.cowbarn && s.b.cowbarn.lvl >= 2, reward: 150 },
+  { text: 'Teach a kitty a new skill on the Kitty Computer', done: s => (s.stats.certs || 0) >= 1, reward: 150 },
+  { text: 'Make the Cow Barn bigger',      done: s => s.b.cowbarn && s.b.cowbarn.lvl >= 2, reward: 150 },
   { text: 'Build the Kitty Creamery',       done: s => !!s.b.kitchen, reward: 150 },
   { text: 'Make some butter',               done: s => (s.stats.made.butter || 0) >= 1, reward: 100 },
   { text: 'Build the Bunny Hutch',          done: s => !!s.b.hutch, reward: 200 },
@@ -154,6 +207,11 @@ const GOALS = [
   { text: 'Have 10 kitties on the ranch',   done: s => s.kitties.length >= 10, reward: 1500 },
   { text: 'Bake a strawberry cupcake',      done: s => (s.stats.made.cupcake || 0) >= 1, reward: 2000 },
   { text: 'Earn 100,000 coins',             done: s => s.stats.earned >= 100000, reward: 5000 },
+  { text: 'Make 10 animals super happy at once', done: s => happyCount(s) >= 10, reward: 3000 },
+  { text: 'Give every kitty a job they are great at', done: s => s.kitties.filter(k => k.job).length >= 5 && s.kitties.every(k => !k.job || k.job === k.skill), reward: 5000 },
+  { text: 'Make 30 animals super happy at once', done: s => happyCount(s) >= 30, reward: 8000 },
+  { text: 'Make the Ranch House as big as it goes', done: s => s.b.house.lvl >= B.house.caps.length, reward: 10000 },
+  { text: 'Make 60 animals super happy at once', done: s => happyCount(s) >= 60, reward: 20000 },
 ];
 
 // Coyote defense board, in 0..100 units (drawn scaled to the screen)
